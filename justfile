@@ -112,7 +112,7 @@ a:
     fi
 
     temp_tag="localhost/leloi-linux-base:$new_tag-temp"
-    podman build --pull -f Containerfile-base -t $temp_tag
+    buildah bud --pull -f Containerfile-base -t $temp_tag
 
     temp_tag_id=$(podman image ls $temp_tag --format '{{{{.Id}}')
     existing_ids=($(podman image ls ghcr.io/seungjin/leloi-linux-base --format '{{{{.Id}}'))
@@ -151,19 +151,26 @@ b:
     fi
 
     temp_tag="localhost/leloi-linux:$new_tag-temp"
-    podman build --no-cache -f Containerfile -t $temp_tag
+    # podman build --no-cache -f Containerfile -t $temp_tag
+    buildah bud --no-cache -f Containerfile -t $temp_tag
 
     temp_tag_id=$(podman image ls $temp_tag --format '{{{{.Id}}')
     existing_ids=($(podman image ls ghcr.io/seungjin/leloi-linux --format '{{{{.Id}}'))
 
     if [[ " ${existing_ids[@]} " =~ " ${temp_tag_id} " ]]; then
-        podman rmi $temp_tag
+        # podman rmi $temp_tag
+        buildah rmi $temp_tag
         echo "No newer image created."
         echo "Current latest is ghcr.io/seungjin/leloi-linux:$latest_tag."
     else
-        podman tag $temp_tag "ghcr.io/seungjin/leloi-linux:$new_tag"
-        podman rmi $temp_tag
-        podman push "ghcr.io/seungjin/leloi-linux:$new_tag"
+        # podman tag $temp_tag "ghcr.io/seungjin/leloi-linux:$new_tag"
+        # podman rmi $temp_tag
+        # podman push "ghcr.io/seungjin/leloi-linux:$new_tag"
+        buildah tag $temp_tag "ghcr.io/seungjin/leloi-linux:$new_tag"
+        buildah rmi $temp_tag
+        buildah push "ghcr.io/seungjin/leloi-linux:$new_tag"
+
+
         skopeo copy docker://ghcr.io/seungjin/leloi-linux:$new_tag \
                     docker://ghcr.io/seungjin/leloi-linux:latest
         echo "ghcr.io/seungjin/leloi-linux:$new_tag created"
@@ -174,7 +181,10 @@ c:
     #!/usr/local/bin/fish
     set VER (podman image ls ghcr.io/seungjin/leloi-linux --format '{{{{.Tag}}' | \
         grep -E '^[0-9]+$' | sort -n | tail -1) 
-    podman save -o /tmp/leloi-linux-$VER.tar ghcr.io/seungjin/leloi-linux:$VER && sudo podman load -i /tmp/leloi-linux-$VER.tar && /usr/bin/rm -fr /tmp/lelo-linux-$VER.tar && sudo bootc switch --transport containers-storage ghcr.io/seungjin/leloi-linux:$VER
+    # podman save -o /tmp/leloi-linux-$VER.tar ghcr.io/seungjin/leloi-linux:$VER && sudo podman load -i /tmp/leloi-linux-$VER.tar && /usr/bin/rm -fr /tmp/lelo-linux-$VER.tar && sudo bootc switch --transport containers-storage ghcr.io/seungjin/leloi-linux:$VER
+    sudo skopeo copy docker://ghcr.io/seungjin/leloi-linux:$VER \
+         containers-storage:ghcr.io/seungjin/leloi-linux:$VER && \
+    sudo bootc switch --transport containers-storage ghcr.io/seungjin/leloi-linux:$VER
 
 render-ks:
     gomplate -d secrets=.secrets?type=application/x-env -f ks.cfg.template -o ks.cfg

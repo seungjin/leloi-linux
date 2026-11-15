@@ -67,6 +67,12 @@ RUN set -e; \
     && dnf clean all \
     && rm -rf /var/cache/dnf /var/cache/libdnf
 
+RUN for bin in su sudo visudo; do \
+        if [ -x "/usr/bin/${bin}-rs" ]; then \
+            ln -sf "/usr/bin/${bin}-rs" "/usr/local/bin/${bin}"; \
+        fi; \
+    done
+
 # root filesystem copy
 COPY ./rootfs/ /
 

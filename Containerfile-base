@@ -15,7 +15,7 @@ RUN rmdir /opt && ln -s -T /var/opt /opt
 RUN mkdir /var/roothome
 
 # INSTALL REPOS
-RUN dnf -y install dnf5-plugins
+RUN dnf5 -y install dnf5-plugins
 
 # Set dnf use fastestmirror
 #RUN sed -i '/^fastestmirror=/d' /etc/dnf/dnf.conf && echo 'fastestmirror=1' | sudo tee -a /etc/dnf/dnf.conf
@@ -26,10 +26,10 @@ RUN dnf5 config-manager setopt fastestmirror=1
 
 # INSTALL PACKAGES
 RUN <<EOF
-dnf -y group install cosmic-desktop
+dnf5 -y group install cosmic-desktop
 dnf -y install initial-setup NetworkManager linux-firmware
-dnf -y autoremove
-dnf clean all
+dnf5 -y autoremove
+dnf5 clean all
 EOF
 
 RUN ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target
