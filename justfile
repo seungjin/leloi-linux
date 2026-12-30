@@ -159,13 +159,31 @@ _next-tag repo:
     echo "$current"
     echo "$next"
 
-# Build, tag, and push the base image (ghcr.io/seungjin/leloi-linux-base)
-build-base:
+# Build, tag, and push an image (internal helper for build-base/build-final)
+_publish kind:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{ justfile_directory() }}"
 
-    repo=ghcr.io/seungjin/leloi-linux-base
+    case "{{ kind }}" in
+        base)
+            repo=ghcr.io/seungjin/leloi-linux-base
+            containerfile=Containerfile-base
+            base_image=quay.io/fedora/fedora-bootc:45
+            build_flags=(--format docker --layers --pull)
+            ;;
+        final)
+            repo=ghcr.io/seungjin/leloi-linux
+            containerfile=Containerfile
+            base_image=ghcr.io/seungjin/leloi-linux-base:latest
+            build_flags=(--format docker --layers --no-cache)
+            ;;
+        *)
+            echo "Unknown image kind: {{ kind }}" >&2
+            exit 1
+            ;;
+    esac
+
     { read -r latest_tag; read -r new_tag; } < <(
         just --justfile "{{ justfile_directory() }}/justfile" _next-tag "$repo"
     )
@@ -174,74 +192,57 @@ build-base:
         exit 1
     fi
 
-    base_version=$(skopeo inspect "docker://quay.io/fedora/fedora-bootc:45" \
+    base_version=$(skopeo inspect "docker://$base_image" \
         | jq -r '.Labels["org.opencontainers.image.version"]')
     if [[ -z "$base_version" || "$base_version" == "null" ]]; then
-        echo "Could not determine Fedora base version label" >&2
+        echo "Could not determine version label of $base_image" >&2
         exit 1
     fi
 
-    temp_tag="localhost/leloi-linux-base:${new_tag}-temp"
-    buildah bud --pull \
+    temp_tag="localhost/${repo##*/}:${new_tag}-temp"
+    buildah bud "${build_flags[@]}" \
         --build-arg "VERSION=${base_version}+${new_tag}" \
-        -f Containerfile-base -t "$temp_tag"
+        -f "$containerfile" -t "$temp_tag" >&2
 
-    temp_tag_id=$(podman image ls "$temp_tag" --format '{{{{.Id}}')
-    existing_ids=$(podman image ls "$repo" --format '{{{{.Id}}' || true)
+    if [[ -n "$latest_tag" ]]; then
+        local_layers=$(skopeo inspect --format '{{{{.Layers}}' \
+            "containers-storage:$temp_tag")
+        remote_layers=$(skopeo inspect --format '{{{{.Layers}}' \
+            "docker://$repo:$latest_tag")
+        if [[ "$local_layers" == "$remote_layers" ]]; then
+            buildah rmi "$temp_tag" >&2
+            if [[ "${LELOI_BUILD_OUTPUT:-}" == "json" ]]; then
+                echo '[{"result": "No image pushed"}]'
+            else
+                echo "No newer image created."
+                echo "Current latest is $repo:$latest_tag."
+            fi
+            exit 0
+        fi
+    fi
 
-    if grep -qxF "$temp_tag_id" <<< "$existing_ids"; then
-        buildah rmi "$temp_tag"
-        echo "No newer image created."
-        echo "Current latest is $repo:$latest_tag."
+    if [[ -n "${CONTAINER_REPO_PASSWORD:-}" ]]; then
+        skopeo login "$CONTAINER_REPO" \
+            -u "$CONTAINER_REPO_USERNAME" \
+            -p "$CONTAINER_REPO_PASSWORD" >&2
+    fi
+
+    buildah tag "$temp_tag" "$repo:$new_tag"
+    buildah rmi "$temp_tag" >&2
+    buildah push "$repo:$new_tag" >&2
+    skopeo copy "docker://$repo:$new_tag" "docker://$repo:latest" >&2
+
+    if [[ "${LELOI_BUILD_OUTPUT:-}" == "json" ]]; then
+        echo "[{\"result\": \"New image: $repo:$new_tag\"}]"
     else
-        buildah tag "$temp_tag" "$repo:$new_tag"
-        buildah rmi "$temp_tag"
-        buildah push "$repo:$new_tag"
-        skopeo copy "docker://$repo:$new_tag" "docker://$repo:latest"
         echo "$repo:$new_tag created"
     fi
+
+# Build, tag, and push the base image (ghcr.io/seungjin/leloi-linux-base)
+build-base: (_publish "base")
 
 # Build, tag, and push the final image (ghcr.io/seungjin/leloi-linux)
-build-final:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cd "{{ justfile_directory() }}"
-
-    repo=ghcr.io/seungjin/leloi-linux
-    { read -r latest_tag; read -r new_tag; } < <(
-        just --justfile "{{ justfile_directory() }}/justfile" _next-tag "$repo"
-    )
-    if [[ -z "$new_tag" ]]; then
-        echo "Failed to determine next tag for $repo" >&2
-        exit 1
-    fi
-
-    base_version=$(skopeo inspect "docker://ghcr.io/seungjin/leloi-linux-base:latest" \
-        | jq -r '.Labels["org.opencontainers.image.version"]')
-    if [[ -z "$base_version" || "$base_version" == "null" ]]; then
-        echo "Could not determine base image version label" >&2
-        exit 1
-    fi
-
-    temp_tag="localhost/leloi-linux:${new_tag}-temp"
-    buildah bud --no-cache \
-        --build-arg "VERSION=${base_version}+${new_tag}" \
-        -f Containerfile -t "$temp_tag"
-
-    temp_tag_id=$(podman image ls "$temp_tag" --format '{{{{.Id}}')
-    existing_ids=$(podman image ls "$repo" --format '{{{{.Id}}' || true)
-
-    if grep -qxF "$temp_tag_id" <<< "$existing_ids"; then
-        buildah rmi "$temp_tag"
-        echo "No newer image created."
-        echo "Current latest is $repo:$latest_tag."
-    else
-        buildah tag "$temp_tag" "$repo:$new_tag"
-        buildah rmi "$temp_tag"
-        buildah push "$repo:$new_tag"
-        skopeo copy "docker://$repo:$new_tag" "docker://$repo:latest"
-        echo "$repo:$new_tag created"
-    fi
+build-final: (_publish "final")
 
 # Apply the latest local image to the running system (bootc switch)
 apply:
