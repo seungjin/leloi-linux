@@ -42,7 +42,15 @@ The project uses a two-layer build strategy to optimize build times and separati
 
 ### Package lists
 
-`rootfs/usr/local/share/bootc/packages-added` and `rootfs/usr/local/share/bootc/packages-removed` are the single source of truth for the final image's packages. The `Containerfile` installs them in alphabetical letter ranges (`A-E`, `F-J`, …) so that adding a package only invalidates a single layer.
+`rootfs/usr/local/share/bootc/` holds the package lists for the final image:
+
+- `packages-core` — base system utilities.
+- `packages-desktop` — desktop, Wayland, and XDG portal packages.
+- `packages-dev-virt` — development and virtualization tooling.
+- `packages-extra` — optional extras (currently empty).
+- `packages-removed` — packages removed from the base image.
+
+`Containerfile` installs each list in its own `RUN` layer, so editing one category only invalidates the layers after it.
 
 ### Overlay (`rootfs/`)
 
@@ -50,6 +58,7 @@ The project uses a two-layer build strategy to optimize build times and separati
 
 - `etc/` — sysusers, sudoers, logind, vconsole/keyboard, X11 keymap, vnstat, and the `librewolf` repo.
 - `usr/lib/bootc/kargs.d/` — kernel arguments (`vconsole.keymap=us-colemak`).
+- `usr/lib/ostree/auth.json` — registry auth placeholder for `ghcr.io/seungjin/leloi-linux`.
 - `usr/lib/systemd/system/` — `bootc-fetch.{service,timer}`, `disable-lid-wake.service`, `set-colemak-keymap.service`, `firstboot-setup.service`.
 - `usr/local/bin/` — prebuilt static binaries.
 - `usr/local/share/` — niri session integration and XDG desktop portal configuration.
@@ -60,9 +69,10 @@ This project uses `just` as a command runner.
 
 ### Prerequisites
 - `podman`
+- `buildah`
 - `just`
 - `bootc-image-builder` (run via podman)
-- `skopeo` and `jq` (used by `just b` to find the latest tag)
+- `skopeo` and `jq` (used by `just build-base` and `just build-final` to find the latest tag)
 - `gomplate` (only for the legacy `render-ks` recipe)
 
 ### 1. Build the Images
@@ -71,11 +81,11 @@ You can build and push the images to GHCR using the following shortcuts:
 
 - **Build Base Image:**
   ```bash
-  just a  # Increments version, builds, and pushes ghcr.io/seungjin/leloi-linux-base
+  just build-base  # Increments version, builds, and pushes ghcr.io/seungjin/leloi-linux-base
   ```
 - **Build Final Image:**
   ```bash
-  just b  # Increments version, builds, and pushes ghcr.io/seungjin/leloi-linux
+  just build-final  # Increments version, builds, and pushes ghcr.io/seungjin/leloi-linux
   ```
 - **Build the base locally, without pushing:**
   ```bash
@@ -100,7 +110,16 @@ The output ISO will be placed in the `./output` directory.
 
 If you are already running LeLoi Linux, you can "push" your local changes to your system:
 ```bash
-just c  # Saves local image, loads it into system storage, and performs 'bootc switch'
+just apply  # Saves local image, loads it into system storage, and performs 'bootc switch'
+```
+
+### 4. Utilities
+
+```bash
+just list image  # List local base and final images
+just pre         # Refresh prebuilt binaries in rootfs/usr/local/bin from PATH
+just clean       # Reset the ./output directory
+just render-ks   # Render the standalone kickstart from ks.cfg.template
 ```
 
 ## 📁 Project Structure
@@ -114,6 +133,7 @@ just c  # Saves local image, loads it into system storage, and performs 'bootc s
 - `scripts/`: Helper snippets for authselect and user configuration.
 - `.flow/`: Buildah-based build logic for self-hosted CI (layer-diff based, skips no-op pushes).
 - `output/`: Generated ISOs and manifests (gitignored).
+- `LICENSE-MIT`, `LICENSE-APACHE`: Dual-license texts.
 
 ## 🔁 CI
 
@@ -121,7 +141,12 @@ There are no GitHub Actions. Builds are run by a self-hosted CI named `.flow`, d
 
 ## 📝 License
 
-This project is licensed under the **MIT License**. See the `LICENSE` file for details.
+This project is dual-licensed under either of the following, at your option:
+
+- **MIT License** — see [`LICENSE-MIT`](LICENSE-MIT)
+- **Apache License, Version 2.0** — see [`LICENSE-APACHE`](LICENSE-APACHE)
+
+SPDX-License-Identifier: `MIT OR Apache-2.0`
 
 ---
-*Last Updated: November 2026*
+*Last Updated: December 2026*

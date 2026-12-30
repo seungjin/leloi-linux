@@ -8,7 +8,7 @@ ARG VERSION
 LABEL org.opencontainers.image.title="LeLoi Linux"
 LABEL org.opencontainers.image.description="LeLoi Linux's bootc container's base image"
 LABEL org.opencontainers.image.authors="Seungjin Kim <seungjin@duck.com>"
-LABEL org.opencontainers.image.licenses=MIT
+LABEL org.opencontainers.image.licenses="MIT OR Apache-2.0"
 LABEL org.opencontainers.image.source="https://github.com/seungjin/leloi-linux"
 LABEL org.opencontainers.image.version="$VERSION"
 
@@ -22,14 +22,26 @@ COPY ./rootfs/etc/sysusers.d/ /etc/sysusers.d/
 RUN systemd-sysusers 
 
 
-RUN dnf upgrade -y --refresh --setopt=install_weak_deps=False \
-    && dnf clean all
+RUN set -e; \
+    for attempt in 1 2 3; do \
+        if dnf upgrade -y --refresh --setopt=install_weak_deps=False --setopt=zchunk=0; then \
+            break; \
+        fi; \
+        if [ "$attempt" -eq 3 ]; then \
+            echo "dnf upgrade failed after $attempt attempts" >&2; \
+            exit 1; \
+        fi; \
+        echo "dnf upgrade failed (attempt $attempt), clearing cache and retrying..." >&2; \
+        rm -rf /var/cache/dnf /var/cache/libdnf5; \
+        sleep 5; \
+    done; \
+    dnf clean all
 
 # Core System Install
 RUN set -e; \
     PKGS=$(sed -e 's/#.*//' -e 's/;.*//' /usr/local/share/bootc/packages-core | tr '\n' ' '); \
     if [ -n "$PKGS" ]; then \
-        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --allowerasing $PKGS \
+        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --setopt=zchunk=0 --allowerasing $PKGS \
         && dnf clean all; \
     fi
 
@@ -37,7 +49,7 @@ RUN set -e; \
 RUN set -e; \
     PKGS=$(sed -e 's/#.*//' -e 's/;.*//' /usr/local/share/bootc/packages-desktop | tr '\n' ' '); \
     if [ -n "$PKGS" ]; then \
-        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --allowerasing $PKGS \
+        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --setopt=zchunk=0 --allowerasing $PKGS \
         && dnf clean all; \
     fi
 
@@ -45,7 +57,7 @@ RUN set -e; \
 RUN set -e; \
     PKGS=$(sed -e 's/#.*//' -e 's/;.*//' /usr/local/share/bootc/packages-dev-virt | tr '\n' ' '); \
     if [ -n "$PKGS" ]; then \
-        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --allowerasing $PKGS \
+        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --setopt=zchunk=0 --allowerasing $PKGS \
         && dnf clean all; \
     fi
 
@@ -53,7 +65,7 @@ RUN set -e; \
 RUN set -e; \
     PKGS=$(sed -e 's/#.*//' -e 's/;.*//' /usr/local/share/bootc/packages-extra | tr '\n' ' '); \
     if [ -n "$PKGS" ]; then \
-        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --allowerasing $PKGS \
+        dnf install -y --setopt=strict=0 --setopt=install_weak_deps=False --setopt=zchunk=0 --allowerasing $PKGS \
         && dnf clean all; \
     fi
 
@@ -61,11 +73,11 @@ RUN set -e; \
 RUN set -e; \
     PKGS=$(sed -e 's/#.*//' -e 's/;.*//' /usr/local/share/bootc/packages-removed | tr '\n' ' '); \
     if [ -n "$PKGS" ]; then \
-        dnf remove -y $PKGS; \
+        dnf remove -y --setopt=zchunk=0 $PKGS; \
     fi \
-    && dnf autoremove -y \
+    && dnf autoremove -y --setopt=zchunk=0 \
     && dnf clean all \
-    && rm -rf /var/cache/dnf /var/cache/libdnf
+    && rm -rf /var/cache/dnf /var/cache/libdnf /var/cache/libdnf5
 
 RUN for bin in su sudo visudo; do \
         if [ -x "/usr/bin/${bin}-rs" ]; then \
