@@ -61,21 +61,21 @@ list *args:
 # Refresh prebuilt binaries in rootfs/usr/local/bin from PATH
 pre:
     #!/usr/bin/env python3
+    import os
     import shutil
     import sys
     from pathlib import Path
 
     binaries = [
-        "alacritty",
         "bandwhich",
         "coreutils",
+        "eza",
         "fish",
         "hx",
         "mouseless",
         "niri",
         "nu",
         "rg",
-        "tre",
         "tuigreet",
     ]
 
@@ -89,8 +89,14 @@ pre:
             missing.append(name)
             continue
         dst = dst_dir / name
-        shutil.copyfile(src, dst)
-        dst.chmod(0o755)
+        src = Path(src)
+        if dst.exists() and dst.stat().st_mtime >= src.stat().st_mtime:
+            print(f"up to date: {name}")
+            continue
+        tmp = dst_dir / f".{name}.tmp"
+        shutil.copyfile(src, tmp)
+        tmp.chmod(0o755)
+        os.replace(tmp, dst)
         print(f"copied {name}")
 
     if missing:

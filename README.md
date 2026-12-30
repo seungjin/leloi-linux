@@ -84,7 +84,7 @@ The project uses a two-layer build strategy to optimize build times and separati
 **Prebuilt binaries and scripts (`usr/local/bin/`)**
 
 - `bandwhich` (0.23.1) — terminal bandwidth monitor.
-- `coreutils` (uutils 0.1.0, multi-call) — Rust coreutils.
+- `coreutils` (uutils 0.13.0, multi-call) — Rust coreutils.
 - `eza` — modern `ls` replacement.
 - `fish` (4.8.1) — shell.
 - `hx` (Helix 25.07.1) — modal text editor.
