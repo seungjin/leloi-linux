@@ -101,6 +101,8 @@ Refresh the prebuilt binaries from the local `PATH` with `just pre`.
 **Package lists and desktop integration (`usr/local/share/`)**
 
 - `usr/local/share/bootc/packages-{core,desktop,dev-virt,extra,removed}` — dnf package lists consumed by `Containerfile`.
+- `usr/local/share/applications/rs.bxt.niri.desktop` — hidden niri application entry for desktop integration.
+- `usr/local/share/icons/hicolor/{256x256,scalable}/apps/niri.{png,svg}` — niri application icons.
 - `usr/local/share/wayland-sessions/niri.desktop` — niri Wayland session entry.
 - `usr/local/share/xdg-desktop-portal/niri-portals.conf` — XDG desktop portal backend preferences.
 
