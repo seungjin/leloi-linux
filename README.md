@@ -172,13 +172,13 @@ just render-ks   # Render the standalone kickstart from ks.cfg.template
 - `ks.cfg.template`: A standalone kickstart template, rendered with `just render-ks` via `gomplate` and an untracked `.secrets` file (LUKS passphrase).
 - `justfile`: Automation logic for the entire lifecycle.
 - `scripts/`: Helper snippets for authselect and user configuration.
-- `.flow/`: Thin wrappers for the self-hosted CI; they delegate to the root `justfile` recipes.
+- `.flow/`: Image build/publish logic shared by the self-hosted CI and root `justfile`.
 - `output/`: Generated ISOs and manifests (gitignored).
 - `LICENSE-MIT`, `LICENSE-APACHE`: Dual-license texts.
 
 ## 🔁 CI
 
-There are no GitHub Actions. Builds are run by a self-hosted CI named `.flow`, which invokes the thin wrappers `.flow/build.just` and `.flow/build-base.just`. Both delegate to the root `justfile` (`build-final` / `build-base`), so local and CI builds share one buildah/skopeo implementation. A push to GHCR only happens when the image layers actually changed.
+There are no GitHub Actions. Builds are run by a self-hosted CI named `.flow`, which invokes `.flow/build.just` and `.flow/build-base.just`. Both import the shared `.flow/publish.just` logic, and the root `justfile` loads them as `flow-final` / `flow-base` modules for `just build-final` and `just build-base`, so local and CI builds share one buildah/skopeo implementation. A push to GHCR only happens when the image layers actually changed.
 
 ## 📝 License
 
