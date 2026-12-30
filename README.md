@@ -15,7 +15,7 @@ LeLoi Linux leverages the power of `bootc` to manage the operating system as a c
 - **Immutable & Atomic:** OS updates are delivered as container images, ensuring atomicity and easy rollbacks via `bootc`.
 - **Advanced Storage:** Btrfs with the subvolumes `/` (`root`), `/var` (`var`) and `/var/home` (`var_home`) on a LUKS2-encrypted partition, configured by the kickstart in `config.toml`.
 - **Hardware-optimized Keymap:** US Colemak on the virtual console (`vconsole.keymap` karg, `vconsole.conf`), under Xorg, and via `XKBOPTIONS=ctrl:nocaps`.
-- **Developer First:** Pre-loaded with essential tools like Emacs, Zsh, Podman/Buildah, KVM/QEMU/libvirt, git, and a set of prebuilt static binaries (`niri`, `fish`, `nu`, `hx`, `rg`, …) shipped in `rootfs/usr/local/bin`.
+- **Developer First:** Pre-loaded with essential tools like Emacs, Zsh, Podman/Buildah, KVM/QEMU/libvirt, git, and a set of prebuilt binaries (`niri`, `fish`, `nu`, `hx`, `rg`, `eza`, `bandwhich`, `tuigreet`, …) shipped in `rootfs/usr/local/bin`.
 - **Security Hardened:**
   - Uses `sudo-rs` for privilege escalation, with a narrow `NOPASSWD` allowlist in `rootfs/etc/sudoers.d/seungjin`.
   - Root account locked by the installer kickstart (`rootpw --lock`).
@@ -54,14 +54,55 @@ The project uses a two-layer build strategy to optimize build times and separati
 
 ### Overlay (`rootfs/`)
 
-`rootfs/` is copied verbatim onto `/` in the final image. It contains:
+`rootfs/` is copied verbatim onto `/` in the final image (`COPY ./rootfs/ /`). It contains:
 
-- `etc/` — sysusers, sudoers, logind, vconsole/keyboard, X11 keymap, vnstat, and the `librewolf` repo.
-- `usr/lib/bootc/kargs.d/` — kernel arguments (`vconsole.keymap=us-colemak`).
+**Configuration (`etc/`)**
+
+- `etc/X11/xorg.conf.d/00-keyboard.conf` — US Colemak Xorg keymap.
+- `etc/default/keyboard` — `XKBOPTIONS="ctrl:nocaps"`.
+- `etc/skel/leloi-bootc` — shell prompt snippet for new users.
+- `etc/sudoers.d/seungjin` — narrow `NOPASSWD` allowlist for `seungjin` (`vpn-seungjin`, `tuned-adm`, LED brightness).
+- `etc/systemd/logind.conf.d/lid-switch.conf` — lid-close hibernate policy.
+- `etc/systemd/system/disable-lid-wake.service` — disables lid wakeup at boot.
+- `etc/systemd/user/niri.service`, `etc/systemd/user/niri-shutdown.target` — user-level niri session units.
+- `etc/sysusers.d/clevis.conf`, `etc/sysusers.d/vnstat.conf` — declarative system users.
+- `etc/vconsole.conf` — virtual console keymap and font (`us-colemak`, `eurlatgr.psfu`).
+- `etc/vnstat.conf`, `etc/vnstat.conf-sample` — vnstat configuration.
+- `etc/xdg/autostart/kime.desktop` — KIME input method autostart.
+- `etc/yum.repos.d/librewolf.repo` — LibreWolf package repository.
+
+**System integration (`usr/lib/`)**
+
+- `usr/lib/bootc/kargs.d/20-colemak.toml` — kernel arguments (`vconsole.keymap=us-colemak`).
+- `usr/lib/os-release` — LeLoi bootc release metadata.
 - `usr/lib/ostree/auth.json` — registry auth placeholder for `ghcr.io/seungjin/leloi-linux`.
-- `usr/lib/systemd/system/` — `bootc-fetch.{service,timer}`, `disable-lid-wake.service`, `set-colemak-keymap.service`, `firstboot-setup.service`.
-- `usr/local/bin/` — prebuilt static binaries.
-- `usr/local/share/` — niri session integration and XDG desktop portal configuration.
+- `usr/lib/systemd/system-preset/99-my-systemd.preset` — systemd preset hook.
+- `usr/lib/systemd/system/bootc-fetch.service`, `bootc-fetch.timer` — daily `bootc update` (`12:30`, persistent).
+- `usr/lib/systemd/system/firstboot-setup.service` — first-boot setup invoking `/usr/local/bin/firstboot-setup`.
+- `usr/lib/systemd/system/set-colemak-keymap.service` — forces `us-colemak` on the virtual console.
+
+**Prebuilt binaries and scripts (`usr/local/bin/`)**
+
+- `bandwhich` (0.23.1) — terminal bandwidth monitor.
+- `coreutils` (uutils 0.1.0, multi-call) — Rust coreutils.
+- `eza` — modern `ls` replacement.
+- `fish` (4.8.1) — shell.
+- `hx` (Helix 25.07.1) — modal text editor.
+- `mouseless` (0.4.0) — keyboard-driven mouse control.
+- `niri` (26.12) — scrollable-tiling Wayland compositor.
+- `nu` (0.118.0) — Nushell.
+- `rg` (ripgrep 15.2.0) — recursive search.
+- `tuigreet` — greetd TUI login greeter.
+- `niri-session` — POSIX shell wrapper that launches niri via the systemd user session.
+- `firstboot-setup` — shell script stub invoked by `firstboot-setup.service`.
+
+Refresh the prebuilt binaries from the local `PATH` with `just pre`.
+
+**Package lists and desktop integration (`usr/local/share/`)**
+
+- `usr/local/share/bootc/packages-{core,desktop,dev-virt,extra,removed}` — dnf package lists consumed by `Containerfile`.
+- `usr/local/share/wayland-sessions/niri.desktop` — niri Wayland session entry.
+- `usr/local/share/xdg-desktop-portal/niri-portals.conf` — XDG desktop portal backend preferences.
 
 ## 🛠️ Getting Started
 
