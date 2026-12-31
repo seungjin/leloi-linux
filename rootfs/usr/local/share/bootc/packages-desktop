@@ -41,3 +41,4 @@ xwayland-satellite
 xdg-desktop-portal-gtk
 tuned-gui
 tuned-ppd
+luajit
