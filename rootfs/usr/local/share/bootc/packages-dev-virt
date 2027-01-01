@@ -1,5 +1,6 @@
 buildah
 cmake
+crun-krun
 edk2-ovmf
 emacs
 gtk4-devel
@@ -20,4 +21,3 @@ virt-install
 virt-manager
 virt-top
 virt-viewer
-crun-krun

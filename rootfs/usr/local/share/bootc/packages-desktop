@@ -12,6 +12,7 @@ ifuse
 ImageMagick
 #kime
 librewolf
+luajit
 lxpolkit
 mako
 mozilla-openh264
@@ -26,19 +27,18 @@ stow
 swaybg
 swayidle
 swaylock
+tuned-gui
+tuned-ppd
 waybar
 # wayland stuffs
 wdisplays
 wl-clipboard
 wlr-randr
 xdg-desktop-portal-gnome
+xdg-desktop-portal-gtk
 # xdg-desktop-portal-wlr
 xinit
 xorg-x11-server-Xorg
 xsel
 xset
 xwayland-satellite
-xdg-desktop-portal-gtk
-tuned-gui
-tuned-ppd
-luajit
